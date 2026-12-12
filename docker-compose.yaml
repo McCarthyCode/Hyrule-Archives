@@ -1,0 +1,11 @@
+name: hyrule
+
+services:
+  frontend:
+    container_name: frontend
+    build: ./frontend
+    ports:
+      - "3000:80"
+  backend:
+    container_name: backend
+    build: ./backend
