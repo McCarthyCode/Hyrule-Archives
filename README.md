@@ -315,7 +315,7 @@ Then, access the site at http://localhost:3000. To open it from another machine,
 
 Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag, unless every PR behind it is `release:none`. `.github/workflows/release.yml` does this.
 
-The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. Until the first release, the code says `0.0.0`.
+The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. It pushes them with a deploy key whose private half is the `RELEASE_DEPLOY_KEY` Actions secret; without it, a run that would release fails before writing anything. See `docs/runbooks/029.md` for setting it up. Until the first release, the code says `0.0.0`.
 
 Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
 
@@ -331,13 +331,13 @@ Every PR to `main` carries exactly one release label, which decides the bump. Th
 - A commit pushed straight to `main`, with no PR behind it, counts as a patch.
 - With no `vX.Y.Z` tag yet, the version counts from `v0.0.0`, so the first minor release is `v0.1.0`.
 - To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
-- The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no Release run).
+- The **Release vX.Y.Z** commits never count toward the next release. Being pushed with a deploy key, each one runs CI and a second Release run, which finds it already tagged and releases nothing.
 - If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
-- The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. Both commits carry the same code, so the live app is right, but its version files still say the previous release. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md`.
+- Each Render service's auto-deploy (`checksPass`) deploys the merged commit once all of its checks pass, the Release run included, then the release commit once its own CI passes. Both carry the same code; the release commit stays live, so the app's version files match the tag. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md` and `docs/runbooks/029.md`.
 
 ### Branch protection
 
-`main` is protected by the ruleset in `.github/rulesets/main.json`: it can't be deleted or force-pushed, and a commit lands only after `backend-tests`, `frontend-tests`, `e2e` and **Exactly one release label** pass, so every change goes through a PR. GitHub Actions is the only bypass actor, so the release workflow can still push its **Release vX.Y.Z** commit. The ruleset is a repository setting: a repo admin applies the file by hand. See `docs/runbooks/025.md`.
+`main` is protected by the ruleset in `.github/rulesets/main.json`: it can't be deleted or force-pushed, and a commit lands only after `backend-tests`, `frontend-tests`, `e2e` and **Exactly one release label** pass, so every change goes through a PR. Deploy keys are the only bypass actor, so the release workflow can still push its **Release vX.Y.Z** commit with the repo's one write deploy key (GitHub doesn't accept the GitHub Actions app as a bypass actor on this repository). The bypass covers every deploy key, so that key must stay the only one with write access. The ruleset is a repository setting: a repo admin applies the file by hand, after adding the deploy key. See `docs/runbooks/025.md` and `docs/runbooks/029.md`.
 
 ### Automatic deploys
 

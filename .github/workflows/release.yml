@@ -24,7 +24,7 @@
 #   the only bypass actor in .github/rulesets/main.json (GitHub refuses the
 #   GitHub Actions app as one on this repository). Without the secret, a run
 #   that would release fails before it writes anything; a run with nothing to
-#   release still passes. See docs/runbooks/028.md.
+#   release still passes. See docs/runbooks/029.md.
 # - The release commit is the tagged commit, so it is never "since the latest
 #   tag"; release commits are also skipped by author and message, so one can
 #   never count as a direct push.
@@ -204,7 +204,7 @@ jobs:
           # workflow's token. Stop here, before anything is committed, tagged
           # or published, so a re-run once the secret is set releases cleanly.
           if [ "$HAS_DEPLOY_KEY" != true ]; then
-            echo "::error::$next is due, but the RELEASE_DEPLOY_KEY secret isn't set, so the release commit can't be pushed to main. Nothing was released. Set it up as docs/runbooks/028.md describes, then re-run this job."
+            echo "::error::$next is due, but the RELEASE_DEPLOY_KEY secret isn't set, so the release commit can't be pushed to main. Nothing was released. Set it up as docs/runbooks/029.md describes, then re-run this job."
             exit 1
           fi
 
@@ -235,7 +235,7 @@ jobs:
             elif [ "$main" != "$SHA" ]; then
               echo "::error::main moved from $SHA to $main while this run worked, so nothing was pushed. Run the workflow again to release with \"$BUMP_INPUT\"."
             else
-              echo "::error::Pushing the release commit and $next failed; nothing was released. Check the log above (a GH013 rule violation or a permission error means the deploy key isn't set up as docs/runbooks/028.md describes), then re-run."
+              echo "::error::Pushing the release commit and $next failed; nothing was released. Check the log above (a GH013 rule violation or a permission error means the deploy key isn't set up as docs/runbooks/029.md describes), then re-run."
             fi
             exit 1
           fi
