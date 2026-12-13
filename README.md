@@ -214,6 +214,25 @@ I added a GitHub Actions workflow in `.github/workflows/ci.yml` that runs:
 
 The deployment job only runs after the test pipeline is green on the main branch.
 
+## Releases
+
+Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag. `.github/workflows/release.yml` does this; it only creates the tag and the release and never commits.
+
+Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
+
+| Label | Use it for | Effect |
+| --- | --- | --- |
+| `release:major` | Breaking changes | `v1.4.2` → `v2.0.0` |
+| `release:minor` | New features | `v1.4.2` → `v1.5.0` |
+| `release:patch` | Fixes | `v1.4.2` → `v1.4.3` |
+| `release:none` | Docs-only changes (README, `docs/`) | no release |
+
+- The highest label among every PR merged since the latest tag wins (none < patch < minor < major).
+- If every one of those PRs is `release:none`, no release is published. Their changes ship with the next release that has a patch, minor or major PR behind it.
+- A commit pushed straight to `main`, with no PR behind it, counts as a patch.
+- With no `vX.Y.Z` tag yet, the version counts from `v0.0.0`, so the first minor release is `v0.1.0`.
+- To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
+
 ## Deployment
 
 I wired the repository for a Render deployment with a Dockerized ASP.NET Core backend, a static Vite frontend, and a managed PostgreSQL database.
