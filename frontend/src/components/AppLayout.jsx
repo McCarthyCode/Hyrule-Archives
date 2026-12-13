@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUser, getLoginUrl, logout } from '../api/client';
 import './AppLayout.css';
@@ -67,8 +67,12 @@ export default function AppLayout() {
 
     try {
       await logout();
-      setCurrentUser(null);
-      navigate('/login');
+      // Clear the user and leave the page in one transition, so the protected page never
+      // re-renders signed out on its old URL and redirects to /login?returnTo=... instead.
+      startTransition(() => {
+        setCurrentUser(null);
+        navigate('/login');
+      });
     } catch (error) {
       setAuthError(error.message);
     }

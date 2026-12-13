@@ -1,0 +1,70 @@
+# Dependabot security updates only. See docs/runbooks/015.md.
+#
+# open-pull-requests-limit: 0 turns off routine version updates for every
+# ecosystem. Security updates aren't affected by that limit, so Dependabot
+# still opens a PR when a dependency has a known vulnerability.
+#
+# Every update PR targets main, so it needs exactly one release label
+# (release-label.yml). A dependency bump ships as a patch release, so each PR
+# gets "release:patch" plus "dependencies".
+#
+# Each ecosystem groups its minor and patch security updates into one PR.
+# Where an ecosystem lists several directories, one group covers all of them.
+# A major version bump falls outside the group and arrives as its own PR,
+# because it's the kind likely to need code changes.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/"
+      - "/frontend"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels: ["release:patch", "dependencies"]
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: nuget
+    directories:
+      - "/backend"
+      - "/backend.tests"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels: ["release:patch", "dependencies"]
+    groups:
+      nuget-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels: ["release:patch", "dependencies"]
+    groups:
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - "/backend"
+      - "/frontend"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels: ["release:patch", "dependencies"]
+    groups:
+      docker-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
