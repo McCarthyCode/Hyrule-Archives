@@ -76,10 +76,25 @@ This project combines:
 backend/        ASP.NET Core API, EF Core models, services, SignalR hub
 backend.tests/  xUnit integration tests for protected API behavior
 frontend/       React app, reusable components, Vitest tests, Playwright tests
-docs/           Architecture, design, AI workflow, security, and accessibility writeups
+docs/           Architecture, design, AI workflow & runbooks, security, and accessibility writeups
 ```
 
-## Local setup
+## Local setup (Docker)
+
+### Prerequisites
+
+- Docker Engine version 23+
+- Docker Compose version 2.17+
+
+One-line build and service setup:
+
+```bash
+docker compose up -d --build
+```
+
+Then, access the site at http://localhost:3000. To open it from another machine, copy the root `.env.example` to `.env`, set `API_BASE_URL` and `FRONTEND_BASE_URL` to the address the browser uses, and run the command above again. See [docs/runbooks/001.md](docs/runbooks/001.md) for details.
+
+## Local setup (manual)
 
 ### Prerequisites
 
