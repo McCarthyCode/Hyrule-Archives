@@ -1,13 +1,14 @@
-# Dependabot version and security updates. See docs/runbooks/015.md.
+# Dependabot security updates only. See docs/runbooks/015.md.
+#
+# open-pull-requests-limit: 0 turns off routine version updates for every
+# ecosystem. Security updates aren't affected by that limit, so Dependabot
+# still opens a PR when a dependency has a known vulnerability.
 #
 # Every update PR targets main, so it needs exactly one release label
 # (release-label.yml). A dependency bump ships as a patch release, so each PR
 # gets "release:patch" plus "dependencies".
 #
-# Each ecosystem groups its updates, so a weekly run opens a few PRs rather
-# than one per package: one PR for its minor and patch version updates, and one
-# for its security updates. Major version updates still arrive one PR each,
-# because they're the ones likely to need code changes. Where an ecosystem
+# Each ecosystem groups its security updates into one PR. Where an ecosystem
 # lists several directories, one group covers all of them.
 version: 2
 
@@ -18,11 +19,9 @@ updates:
       - "/frontend"
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     labels: ["release:patch", "dependencies"]
     groups:
-      npm-minor-and-patch:
-        applies-to: version-updates
-        update-types: [minor, patch]
       npm-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -33,11 +32,9 @@ updates:
       - "/backend.tests"
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     labels: ["release:patch", "dependencies"]
     groups:
-      nuget-minor-and-patch:
-        applies-to: version-updates
-        update-types: [minor, patch]
       nuget-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -46,11 +43,9 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     labels: ["release:patch", "dependencies"]
     groups:
-      github-actions-minor-and-patch:
-        applies-to: version-updates
-        update-types: [minor, patch]
       github-actions-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -61,11 +56,9 @@ updates:
       - "/frontend"
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     labels: ["release:patch", "dependencies"]
     groups:
-      docker-minor-and-patch:
-        applies-to: version-updates
-        update-types: [minor, patch]
       docker-security:
         applies-to: security-updates
         patterns: ["*"]
