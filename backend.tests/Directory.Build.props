@@ -1,0 +1,4 @@
+<Project>
+  <!-- The backend's version (and anything else it sets for every project). -->
+  <Import Project="../backend/Directory.Build.props" />
+</Project>

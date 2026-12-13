@@ -214,6 +214,30 @@ I added a GitHub Actions workflow in `.github/workflows/ci.yml` that runs:
 
 The deployment job only runs after the test pipeline is green on the main branch.
 
+## Releases
+
+Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag, unless every PR behind it is `release:none`. `.github/workflows/release.yml` does this.
+
+The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. Until the first release, the code says `0.0.0`.
+
+Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
+
+| Label | Use it for | Effect |
+| --- | --- | --- |
+| `release:major` | Breaking changes | `v1.4.2` → `v2.0.0` |
+| `release:minor` | New features | `v1.4.2` → `v1.5.0` |
+| `release:patch` | Fixes | `v1.4.2` → `v1.4.3` |
+| `release:none` | Docs-only changes (README, `docs/`) | no release |
+
+- The highest label among every PR merged since the latest tag wins (none < patch < minor < major).
+- If every one of those PRs is `release:none`, no release is published. Their changes ship with the next release that has a patch, minor or major PR behind it.
+- A commit pushed straight to `main`, with no PR behind it, counts as a patch.
+- With no `vX.Y.Z` tag yet, the version counts from `v0.0.0`, so the first minor release is `v0.1.0`.
+- To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
+- The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no deploy job).
+- If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
+- The release commit has no CI checks, so the API's Render auto-deploy (`checksPass`) never deploys it on its own; it deploys the merged commit once that commit's checks pass. The frontend service auto-deploys every commit, the release commit included. CI's deploy hooks build whatever is newest on `main` by then, usually the release commit. Both commits carry the same code, so the live app is right either way, but the API can report the previous version until its next deploy. See `docs/runbooks/013.md`.
+
 ## Deployment
 
 I wired the repository for a Render deployment with a Dockerized ASP.NET Core backend, a static Vite frontend, and a managed PostgreSQL database.

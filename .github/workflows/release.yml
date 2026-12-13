@@ -1,0 +1,238 @@
+# Publishes a versioned GitHub release for every push to main, unless every PR
+# behind it is docs only. See README.md ("Releases").
+#
+# The version is the latest vX.Y.Z tag with one part bumped; with no such tag
+# yet it counts from v0.0.0, so a first minor release is v0.1.0 and only the
+# pushed commit's own PR is read. Every PR carries one of "release:none",
+# "release:patch", "release:minor" or "release:major" (release-label.yml
+# checks this); a commit with no PR behind it (pushed straight to main) counts
+# as a patch.
+# The highest label across every PR merged since the latest tag wins, so a
+# label still counts when its own run was skipped. If every one of those PRs is
+# "release:none", no release is published; their changes go out with the next
+# release that has a patch, minor or major PR behind it.
+# A workflow_dispatch run with an explicit bump ignores the labels.
+# The release notes are GitHub's generated notes since the previous tag.
+#
+# Releasing writes the version into the code: frontend/package.json,
+# frontend/package-lock.json and backend/Directory.Build.props. The job commits
+# that as "Release vX.Y.Z" on top of the pushed commit, as github-actions[bot]
+# with the workflow's own token, pushes the commit to main and the tag to that
+# commit in one atomic push, then publishes the release. Nothing is committed
+# when nothing is released.
+# - The release commit is the tagged commit, so it is never "since the latest
+#   tag"; release commits are also skipped by author and message, so one can
+#   never count as a direct push.
+# - A push made with the workflow's token starts no workflow run, so the
+#   release commit runs neither this workflow nor ci.yml. Even if it did, this
+#   run would find it identical to the latest tag and release nothing.
+# - The push is never forced. If main moved on since this run started, the
+#   push is refused and nothing is written; the run for the newer push releases
+#   these PRs too (it counts every PR since the latest tag).
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Part of the version to bump ("auto" reads the labels of the PRs merged since the latest tag)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions: {}
+
+# One release at a time, in push order, so two pushes never claim the same version.
+# GitHub still cancels a run that is waiting when a newer one queues, so a
+# skipped push's PRs are picked up by the next run (see "auto" below).
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish a release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write       # push the release commit and tag, create the release
+      pull-requests: read   # read the merged PRs' labels
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      BUMP_INPUT: ${{ inputs.bump || 'auto' }}
+    steps:
+      # The pushed commit itself, not whatever main is by now: the release
+      # commit goes on top of it, so the push fails if main has moved.
+      - name: Check out the pushed commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Work out the version and publish
+        run: |
+          set -euo pipefail
+          shopt -s inherit_errexit  # so a failed gh call inside $(...) fails the run
+
+          bot_name='github-actions[bot]'
+          bot_email='41898282+github-actions[bot]@users.noreply.github.com'
+
+          # Latest release tag. Only strict vX.Y.Z (no leading zeros) counts;
+          # other tags are ignored.
+          part='(0|[1-9][0-9]*)'
+          latest=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref' \
+            | sed 's#^refs/tags/##' | { grep -E "^v$part\.$part\.$part\$" || true; } \
+            | sort -V | tail -n 1)
+
+          if [ -n "$latest" ]; then
+            # Release only commits that come after the latest tag. "identical"
+            # means this commit is already released (for example, a re-run), and
+            # "behind" means a newer commit already is (an old run finishing late).
+            # "diverged" means the latest tag isn't on main's history, which
+            # would block every release, so it fails the run.
+            status=$(gh api "repos/$GH_REPO/compare/$latest...$SHA" --jq .status)
+            case $status in
+              ahead) ;;
+              identical|behind)
+                echo "::notice::$SHA is $status relative to $latest; nothing to release."
+                exit 0 ;;
+              *)
+                echo "::error::$SHA is $status relative to $latest. The latest vX.Y.Z tag isn't an ancestor of main; move or delete it, then re-run."
+                exit 1 ;;
+            esac
+          fi
+
+          bump=$BUMP_INPUT
+          prs=""
+          direct=""
+          if [ "$bump" = auto ]; then
+            # Every commit since the latest tag, so a PR whose own run was
+            # skipped (see the concurrency note above) still counts. This
+            # workflow's own release commits are left out.
+            if [ -n "$latest" ]; then
+              commits=$(gh api --paginate "repos/$GH_REPO/compare/$latest...$SHA?per_page=100" \
+                --jq '.commits[]
+                  | select((.commit.author.email == "41898282+github-actions[bot]@users.noreply.github.com"
+                      and (.commit.message | test("^Release v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | not)
+                  | .sha')
+            else
+              commits=$SHA
+            fi
+            if [ -z "$commits" ]; then
+              echo "::notice::Only release commits since $latest; nothing to release."
+              exit 0
+            fi
+            # "<number> <labels>" for each merged PR those commits belong to,
+            # and "direct" for a commit with no merged PR (pushed straight to
+            # main), which counts as a patch.
+            merged=$(for c in $commits; do
+              pr=$(gh api "repos/$GH_REPO/commits/$c/pulls" \
+                --jq '.[] | select(.merged_at != null and .base.ref == "main") | "\(.number) \([.labels[].name] | join(","))"')
+              if [ -n "$pr" ]; then
+                printf '%s\n' "$pr"
+              else
+                echo direct
+              fi
+            done | sort -un)
+
+            # Rank each PR: none 0, patch 1, minor 2, major 3. A PR with no
+            # release label, and a direct push, count as a patch. -1 means
+            # nothing at all.
+            rank=-1
+            while read -r number labels; do
+              [ -n "$number" ] || continue
+              if [ "$number" = direct ]; then
+                direct=" plus a direct push"
+                [ "$rank" -ge 1 ] || rank=1
+                continue
+              fi
+              prs="$prs #$number"
+              case ",$labels," in
+                *,release:major,*) r=3 ;;
+                *,release:minor,*) r=2 ;;
+                *,release:patch,*) r=1 ;;
+                *,release:none,*) r=0 ;;
+                *) r=1 ;;
+              esac
+              [ "$r" -le "$rank" ] || rank=$r
+            done <<<"$merged"
+
+            case $rank in
+              3) bump="major" ;;
+              2) bump="minor" ;;
+              0)
+                echo "::notice::Every PR merged since ${latest:-the start} is release:none (PRs:$prs); nothing to release."
+                {
+                  echo "### No release"
+                  echo
+                  echo "- Commit: \`$SHA\`"
+                  echo "- Latest: ${latest:-none}"
+                  echo "- Every PR since then is release:none (PRs:$prs)"
+                } >> "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+              *) bump="patch" ;;  # patch, or a direct push
+            esac
+          fi
+
+          IFS=. read -r major minor patch <<<"${latest#v}"
+          major=${major:-0} minor=${minor:-0} patch=${patch:-0}
+          case $bump in
+            major) next="v$((major + 1)).0.0" ;;
+            minor) next="v$major.$((minor + 1)).0" ;;
+            patch) next="v$major.$minor.$((patch + 1))" ;;
+          esac
+          version=${next#v}
+
+          # Write the version into the code and check that it landed.
+          (cd frontend && npm version "$version" --no-git-tag-version --allow-same-version --ignore-scripts >/dev/null)
+          sed -i -E "s#<Version>[^<]*</Version>#<Version>$version</Version>#" backend/Directory.Build.props
+          jq -e --arg v "$version" '.version == $v' frontend/package.json >/dev/null
+          jq -e --arg v "$version" '.version == $v and .packages[""].version == $v' frontend/package-lock.json >/dev/null
+          grep -q "<Version>$version</Version>" backend/Directory.Build.props
+
+          # Commit it (unless the files already said this version), then push
+          # the commit to main and the tag to that commit together: both land
+          # or neither does. Not forced, so a main that moved on refuses it.
+          if git diff --quiet; then
+            refspecs=()
+          else
+            git -c user.name="$bot_name" -c user.email="$bot_email" \
+              commit -q -m "Release $next" -- frontend/package.json frontend/package-lock.json backend/Directory.Build.props
+            refspecs=("HEAD:refs/heads/main")
+          fi
+          release_sha=$(git rev-parse HEAD)
+          git tag "$next" "$release_sha"
+          if ! git push --atomic origin "${refspecs[@]}" "refs/tags/$next"; then
+            main=$(git ls-remote origin refs/heads/main | cut -f1)
+            if [ "$main" != "$SHA" ] && [ "$BUMP_INPUT" = auto ]; then
+              echo "::warning::main moved from $SHA to $main while this run worked, so nothing was pushed. The run for the newer push releases these PRs."
+              exit 0
+            elif [ "$main" != "$SHA" ]; then
+              echo "::error::main moved from $SHA to $main while this run worked, so nothing was pushed. Run the workflow again to release with \"$BUMP_INPUT\"."
+            else
+              echo "::error::Pushing the release commit and $next failed; nothing was released. Check the log above, then re-run."
+            fi
+            exit 1
+          fi
+
+          args=(--verify-tag --title "$next" --generate-notes --latest)
+          if [ -n "$latest" ]; then
+            args+=(--notes-start-tag "$latest")
+          fi
+          if ! gh release create "$next" "${args[@]}"; then
+            echo "::error::$next is tagged on $release_sha, but creating its release failed, and a re-run won't retry it. Create it from the tag: gh release create $next ${args[*]}"
+            exit 1
+          fi
+
+          {
+            echo "### Released $next"
+            echo
+            echo "- Commit: \`$SHA\`"
+            echo "- Release commit: \`$release_sha\`"
+            echo "- Previous: ${latest:-none}"
+            echo "- Bump: $bump${prs:+ (PRs:$prs)}${direct}"
+          } >> "$GITHUB_STEP_SUMMARY"
