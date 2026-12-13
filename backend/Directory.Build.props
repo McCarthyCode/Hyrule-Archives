@@ -5,6 +5,6 @@
     don't change it by hand. backend.tests imports this file too.
   -->
   <PropertyGroup>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
   </PropertyGroup>
 </Project>
