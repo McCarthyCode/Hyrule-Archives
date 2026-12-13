@@ -27,7 +27,7 @@ This project combines:
 | Authentication | Google OAuth / OIDC with cookie auth |
 | Real-time | SignalR |
 | Testing | Vitest, React Testing Library, xUnit, Playwright, axe |
-| CI/CD | GitHub Actions + Render deploy hooks |
+| CI/CD | GitHub Actions + Render auto-deploy after CI checks pass |
 
 ## Main user-facing features
 
@@ -234,9 +234,9 @@ Every PR to `main` carries exactly one release label, which decides the bump. Th
 - A commit pushed straight to `main`, with no PR behind it, counts as a patch.
 - With no `vX.Y.Z` tag yet, the version counts from `v0.0.0`, so the first minor release is `v0.1.0`.
 - To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
-- The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no deploy job).
+- The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no Release run).
 - If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
-- The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. CI's deploy hooks build whatever is newest on `main` by then, usually the release commit. Both commits carry the same code, so the live app is right either way, but it can report the previous version until its next deploy. See `docs/runbooks/013.md`.
+- The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. Both commits carry the same code, so the live app is right, but its version files still say the previous release. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md`.
 
 ## Deployment
 
@@ -252,19 +252,9 @@ The repo now includes `render.yaml`, which defines:
 
 If one of those Render service names is already taken in the target workspace, I need to rename it in `render.yaml` and update the matching URL references before the first sync.
 
-### GitHub secrets and variables
+### Automatic deploys
 
-The GitHub Actions deploy job expects these values:
-
-#### Repository secrets
-
-- `RENDER_BACKEND_DEPLOY_HOOK_URL`
-- `RENDER_FRONTEND_DEPLOY_HOOK_URL`
-
-#### Repository variables
-
-- `PUBLIC_API_URL=https://hyrule-archives-api-alberto1996-23.onrender.com`
-- `PUBLIC_APP_URL=https://hyrule-archives-web-alberto1996-23.onrender.com`
+Both services in `render.yaml` set `autoDeployTrigger: checksPass`, so Render deploys each one once per push to `main`, after every GitHub check on that commit (CI and Release) has passed. GitHub Actions needs no deploy secrets or variables.
 
 ### Render environment secrets
 
@@ -291,9 +281,7 @@ The blueprint wires the rest of the production config automatically, including:
 2. Confirm the two public service names in `render.yaml` are available.
 3. Enter the Google OAuth and MobyGames secrets when Render prompts for `sync: false` values.
 4. In Google Cloud, add `https://hyrule-archives-api-alberto1996-23.onrender.com/auth/callback/google` as an authorized redirect URI.
-5. After the first Render deploy completes, copy each service's deploy hook into the matching GitHub secret.
-6. Add `PUBLIC_API_URL` and `PUBLIC_APP_URL` as GitHub repository variables.
-7. Push to `main` again to let GitHub Actions trigger both Render deploy hooks automatically.
+5. In each service's settings, check that Auto-Deploy reads **After CI Checks Pass**. From then on, each push to `main` deploys both services once its checks pass.
 
 ## Security notes
 
