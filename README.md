@@ -216,7 +216,7 @@ The deployment job only runs after the test pipeline is green on the main branch
 
 ## Releases
 
-Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag. `.github/workflows/release.yml` does this; it only creates the tag and the release and never commits.
+Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag, unless every PR behind it is `release:none`. `.github/workflows/release.yml` does this; it only creates the tag and the release and never commits.
 
 Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
 

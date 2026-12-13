@@ -32,6 +32,8 @@ on:
 permissions: {}
 
 # One release at a time, in push order, so two pushes never claim the same version.
+# GitHub still cancels a run that is waiting when a newer one queues, so a
+# skipped push's PRs are picked up by the next run (see "auto" below).
 concurrency:
   group: release
   cancel-in-progress: false
@@ -83,6 +85,7 @@ jobs:
 
           bump=$BUMP_INPUT
           prs=""
+          direct=""
           if [ "$bump" = auto ]; then
             # Every commit since the latest tag, so a PR whose own run was
             # skipped (see the concurrency note above) still counts.
@@ -109,7 +112,6 @@ jobs:
             # release label, and a direct push, count as a patch. -1 means
             # nothing at all.
             rank=-1
-            direct=""
             while read -r number labels; do
               [ -n "$number" ] || continue
               if [ "$number" = direct ]; then
