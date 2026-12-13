@@ -33,6 +33,7 @@ services:
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     pullRequestPreviewsEnabled: false
+    autoDeployTrigger: checksPass
     envVars:
       - key: VITE_API_BASE_URL
         value: https://hyrule-archives-api-alberto1996-23.onrender.com
