@@ -238,6 +238,10 @@ Every PR to `main` carries exactly one release label, which decides the bump. Th
 - If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
 - The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. Both commits carry the same code, so the live app is right, but its version files still say the previous release. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md`.
 
+### Branch protection
+
+`main` is protected by the ruleset in `.github/rulesets/main.json`: it can't be deleted or force-pushed, and a commit lands only after `backend-tests`, `frontend-tests`, `e2e` and **Exactly one release label** pass, so every change goes through a PR. GitHub Actions is the only bypass actor, so the release workflow can still push its **Release vX.Y.Z** commit. The ruleset is a repository setting: a repo admin applies the file by hand. See `docs/runbooks/025.md`.
+
 ## Deployment
 
 I wired the repository for a Render deployment with a Dockerized ASP.NET Core backend, a static Vite frontend, and a managed PostgreSQL database.
