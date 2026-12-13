@@ -39,7 +39,16 @@ describe('CommentEditorForm', () => {
       />,
     );
 
-    await user.type(screen.getByRole('textbox'), 'a'.repeat(2001));
+    // Paste the first 2000 characters in one input event, then type the one that
+    // goes over the limit. Typing all 2001 one keystroke at a time takes longer
+    // than vitest's 5s timeout on newer Node versions.
+    await user.click(screen.getByRole('textbox'));
+    await user.paste('a'.repeat(2000));
+    await user.keyboard('a');
+
+    expect(screen.getByRole('textbox')).toHaveValue('a'.repeat(2001));
+    expect(screen.getByText('1 characters over the limit.')).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Post' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Comments must stay under 2000 characters.');
