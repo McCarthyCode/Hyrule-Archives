@@ -83,7 +83,7 @@ frontend/       React app, reusable components, Vitest tests, Playwright tests
 docs/           Architecture, design, AI workflow, security, and accessibility writeups
 ```
 
-(This fork adds `docker-compose.yaml`, the release workflows and ruleset under `.github/`, and `docs/runbooks/`; see [DevOps](#devops-this-fork).)
+(This fork adds `docker-compose.yaml`, the release workflows, ruleset and Dependabot config under `.github/`, and `docs/runbooks/`; see [DevOps](#devops-this-fork).)
 
 ## Local setup
 
@@ -344,6 +344,15 @@ Every PR to `main` carries exactly one release label, which decides the bump. Th
 Both services in `render.yaml` set `autoDeployTrigger: checksPass`, so Render deploys each one once per push to `main`, after every GitHub check on that commit (CI and Release) has passed. GitHub Actions needs no deploy secrets or variables. This replaces the deploy job and deploy hooks described under [Deployment](#deployment); runbook [023](docs/runbooks/023.md) lists the secrets and variables that are no longer read.
 
 When creating the Render Blueprint, follow steps 1–4 of the first-time deployment flow, then check that Auto-Deploy reads **After CI Checks Pass** in each service's settings. From then on, each push to `main` deploys both services once its checks pass.
+
+### Dependabot
+
+`.github/dependabot.yml` has Dependabot open PRs for security updates only, for npm (`/`, `/frontend`), NuGet (`/backend`, `/backend.tests`), GitHub Actions and the two Dockerfiles. `open-pull-requests-limit: 0` turns off routine version updates; it doesn't apply to security updates.
+
+- Every Dependabot PR gets `release:patch` and `dependencies`, so it passes the release label check and ships as a patch release.
+- Each ecosystem groups its minor and patch security updates into one PR. A major version bump arrives as its own PR, because it may need code changes; if those amount to a feature or a breaking change, swap `release:patch` for the right label before merging.
+
+See [docs/runbooks/015.md](docs/runbooks/015.md), which also covers chaining several Dependabot PRs into one release.
 
 ### End-to-end coverage
 
