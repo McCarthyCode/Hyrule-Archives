@@ -2,6 +2,8 @@
 
 The Hyrule Archives is my full-stack Zelda community archive. I built it as a React + ASP.NET Core application where people can browse curated Zelda history, explore imported game data, manage a personal collection, react to games, comment on titles, and watch a live community feed update through SignalR.
 
+> **About this fork.** The application, its design and the original README are the work of Alberto ([@alberto1996-23](https://github.com/alberto1996-23)), in the [upstream repository](https://github.com/alberto1996-23/Hyrule-Archives). Wherever this README says "I" or "my", that's Alberto. This fork adds DevOps and release engineering by [@McCarthyCode](https://github.com/McCarthyCode) with [Claude Code](https://claude.com/claude-code), described in [DevOps (this fork)](#devops-this-fork). Notes in parentheses mark where the fork changed something Alberto describes.
+
 ## What I built
 
 This project combines:
@@ -16,6 +18,8 @@ This project combines:
 - frontend, backend, end-to-end, and accessibility-oriented test coverage
 - a GitHub Actions pipeline for build, test, E2E, and Render deployment hooks
 
+(This fork replaced the deployment hooks with Render's own auto-deploy and extended Alberto's e2e suite; see [DevOps](#devops-this-fork).)
+
 ## Tech stack
 
 | Layer | Stack |
@@ -27,7 +31,7 @@ This project combines:
 | Authentication | Google OAuth / OIDC with cookie auth |
 | Real-time | SignalR |
 | Testing | Vitest, React Testing Library, xUnit, Playwright, axe |
-| CI/CD | GitHub Actions + Render auto-deploy after CI checks pass |
+| CI/CD | GitHub Actions + Render deploy hooks (this fork: Render auto-deploy after CI checks pass; see [DevOps](#devops-this-fork)) |
 
 ## Main user-facing features
 
@@ -76,25 +80,14 @@ This project combines:
 backend/        ASP.NET Core API, EF Core models, services, SignalR hub
 backend.tests/  xUnit integration tests for protected API behavior
 frontend/       React app, reusable components, Vitest tests, Playwright tests
-docs/           Architecture, design, AI workflow & runbooks, security, and accessibility writeups
+docs/           Architecture, design, AI workflow, security, and accessibility writeups
 ```
 
-## Local setup (Docker)
+(This fork adds `docker-compose.yaml`, the release workflows, ruleset and Dependabot config under `.github/`, and `docs/runbooks/`; see [DevOps](#devops-this-fork).)
 
-### Prerequisites
+## Local setup
 
-- Docker Engine version 23+
-- Docker Compose version 2.17+
-
-One-line build and service setup:
-
-```bash
-docker compose up -d --build
-```
-
-Then, access the site at http://localhost:3000. To open it from another machine, copy the root `.env.example` to `.env`, set `API_BASE_URL` and `FRONTEND_BASE_URL` to the address the browser uses, and run the command above again. See [docs/runbooks/001.md](docs/runbooks/001.md) for details.
-
-## Local setup (manual)
+(This fork adds a one-command Docker Compose setup; see [Docker Compose](#docker-compose).)
 
 ### Prerequisites
 
@@ -214,29 +207,7 @@ I added a GitHub Actions workflow in `.github/workflows/ci.yml` that runs:
 
 The deployment job only runs after the test pipeline is green on the main branch.
 
-## Releases
-
-Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag, unless every PR behind it is `release:none`. `.github/workflows/release.yml` does this.
-
-The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. Until the first release, the code says `0.0.0`.
-
-Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
-
-| Label | Use it for | Effect |
-| --- | --- | --- |
-| `release:major` | Breaking changes | `v1.4.2` → `v2.0.0` |
-| `release:minor` | New features | `v1.4.2` → `v1.5.0` |
-| `release:patch` | Fixes | `v1.4.2` → `v1.4.3` |
-| `release:none` | Docs-only changes (README, `docs/`) | no release |
-
-- The highest label among every PR merged since the latest tag wins (none < patch < minor < major).
-- If every one of those PRs is `release:none`, no release is published. Their changes ship with the next release that has a patch, minor or major PR behind it.
-- A commit pushed straight to `main`, with no PR behind it, counts as a patch.
-- With no `vX.Y.Z` tag yet, the version counts from `v0.0.0`, so the first minor release is `v0.1.0`.
-- To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
-- The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no Release run).
-- If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
-- The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. Both commits carry the same code, so the live app is right, but its version files still say the previous release. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md`.
+(This fork removed the deployment job: Render now deploys each service itself once every check on the commit passes. See [Automatic deploys](#automatic-deploys).)
 
 ## Deployment
 
@@ -252,9 +223,21 @@ The repo now includes `render.yaml`, which defines:
 
 If one of those Render service names is already taken in the target workspace, I need to rename it in `render.yaml` and update the matching URL references before the first sync.
 
-### Automatic deploys
+### GitHub secrets and variables
 
-Both services in `render.yaml` set `autoDeployTrigger: checksPass`, so Render deploys each one once per push to `main`, after every GitHub check on that commit (CI and Release) has passed. GitHub Actions needs no deploy secrets or variables.
+(This fork removed the deploy job that read these values, so nothing reads them now; see [Automatic deploys](#automatic-deploys).)
+
+The GitHub Actions deploy job expects these values:
+
+#### Repository secrets
+
+- `RENDER_BACKEND_DEPLOY_HOOK_URL`
+- `RENDER_FRONTEND_DEPLOY_HOOK_URL`
+
+#### Repository variables
+
+- `PUBLIC_API_URL=https://hyrule-archives-api-alberto1996-23.onrender.com`
+- `PUBLIC_APP_URL=https://hyrule-archives-web-alberto1996-23.onrender.com`
 
 ### Render environment secrets
 
@@ -281,7 +264,11 @@ The blueprint wires the rest of the production config automatically, including:
 2. Confirm the two public service names in `render.yaml` are available.
 3. Enter the Google OAuth and MobyGames secrets when Render prompts for `sync: false` values.
 4. In Google Cloud, add `https://hyrule-archives-api-alberto1996-23.onrender.com/auth/callback/google` as an authorized redirect URI.
-5. In each service's settings, check that Auto-Deploy reads **After CI Checks Pass**. From then on, each push to `main` deploys both services once its checks pass.
+5. After the first Render deploy completes, copy each service's deploy hook into the matching GitHub secret.
+6. Add `PUBLIC_API_URL` and `PUBLIC_APP_URL` as GitHub repository variables.
+7. Push to `main` again to let GitHub Actions trigger both Render deploy hooks automatically.
+
+(In this fork, steps 5–7 are replaced by Render's auto-deploy; see [Automatic deploys](#automatic-deploys).)
 
 ## Security notes
 
@@ -304,6 +291,72 @@ The blueprint wires the rest of the production config automatically, including:
 ## Final note
 
 I used GitHub Copilot heavily during this project, but I still treated it like a pair programmer rather than an autopilot. The final code, verification, security decisions, and tradeoffs are mine.
+
+## DevOps (this fork)
+
+Everything in this section is this fork's work, by [@McCarthyCode](https://github.com/McCarthyCode) with [Claude Code](https://claude.com/claude-code), on top of Alberto's application. Each change has its own runbook in [docs/runbooks/](docs/runbooks/), named after the PR that made it.
+
+### Docker Compose
+
+#### Prerequisites
+
+- Docker Engine version 23+
+- Docker Compose version 2.17+
+
+One-line build and service setup:
+
+```bash
+docker compose up -d --build
+```
+
+Then, access the site at http://localhost:3000. To open it from another machine, copy the root `.env.example` to `.env`, set `API_BASE_URL` and `FRONTEND_BASE_URL` to the address the browser uses, and run the command above again. See [docs/runbooks/001.md](docs/runbooks/001.md) for details.
+
+### Releases
+
+Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag, unless every PR behind it is `release:none`. `.github/workflows/release.yml` does this.
+
+The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. Until the first release, the code says `0.0.0`.
+
+Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
+
+| Label | Use it for | Effect |
+| --- | --- | --- |
+| `release:major` | Breaking changes | `v1.4.2` → `v2.0.0` |
+| `release:minor` | New features | `v1.4.2` → `v1.5.0` |
+| `release:patch` | Fixes | `v1.4.2` → `v1.4.3` |
+| `release:none` | Docs-only changes (README, `docs/`) | no release |
+
+- The highest label among every PR merged since the latest tag wins (none < patch < minor < major).
+- If every one of those PRs is `release:none`, no release is published. Their changes ship with the next release that has a patch, minor or major PR behind it.
+- A commit pushed straight to `main`, with no PR behind it, counts as a patch.
+- With no `vX.Y.Z` tag yet, the version counts from `v0.0.0`, so the first minor release is `v0.1.0`.
+- To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
+- The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no Release run).
+- If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
+- The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. Both commits carry the same code, so the live app is right, but its version files still say the previous release. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md`.
+
+### Branch protection
+
+`main` is protected by the ruleset in `.github/rulesets/main.json`: it can't be deleted or force-pushed, and a commit lands only after `backend-tests`, `frontend-tests`, `e2e` and **Exactly one release label** pass, so every change goes through a PR. GitHub Actions is the only bypass actor, so the release workflow can still push its **Release vX.Y.Z** commit. The ruleset is a repository setting: a repo admin applies the file by hand. See `docs/runbooks/025.md`.
+
+### Automatic deploys
+
+Both services in `render.yaml` set `autoDeployTrigger: checksPass`, so Render deploys each one once per push to `main`, after every GitHub check on that commit (CI and Release) has passed. GitHub Actions needs no deploy secrets or variables. This replaces the deploy job and deploy hooks described under [Deployment](#deployment); runbook [023](docs/runbooks/023.md) lists the secrets and variables that are no longer read.
+
+When creating the Render Blueprint, follow steps 1–4 of the first-time deployment flow, then check that Auto-Deploy reads **After CI Checks Pass** in each service's settings. From then on, each push to `main` deploys both services once its checks pass.
+
+### Dependabot
+
+`.github/dependabot.yml` has Dependabot open PRs for security updates only, for npm (`/`, `/frontend`), NuGet (`/backend`, `/backend.tests`), GitHub Actions and the two Dockerfiles. `open-pull-requests-limit: 0` turns off routine version updates; it doesn't apply to security updates.
+
+- Every Dependabot PR gets `release:patch` and `dependencies`, so it passes the release label check and ships as a patch release.
+- Each ecosystem groups its minor and patch security updates into one PR. A major version bump arrives as its own PR, because it may need code changes; if those amount to a feature or a breaking change, swap `release:patch` for the right label before merging.
+
+See [docs/runbooks/015.md](docs/runbooks/015.md), which also covers chaining several Dependabot PRs into one release.
+
+### End-to-end coverage
+
+Alberto's Playwright suite (`app.spec.js`, `accessibility.spec.js`) now has four more specs in `frontend/tests/e2e/`: `browsing`, `auth`, `collection` and `community`, with shared helpers in `support/helpers.js`. They cover navigation and deep links, protected-route redirects and sign-in round trips, the collection and favorites pages, reactions, activity and the SignalR live feed, so a dependency upgrade that breaks a user flow fails CI before merge. See [docs/runbooks/019.md](docs/runbooks/019.md) for how to run them and what isn't covered yet.
 
 <!-- Legacy assignment prompt kept below for reference only.
 
