@@ -20,9 +20,11 @@
 # pushes the commit to main and the tag to that commit in one atomic push, then
 # publishes the release with the workflow's own token. Nothing is committed
 # when nothing is released.
-# - The push goes over SSH as the deploy key in the RELEASE_DEPLOY_KEY secret,
-#   the only bypass actor in .github/rulesets/main.json (GitHub refuses the
-#   GitHub Actions app as one on this repository). Without the secret, a run
+# - The push goes over SSH as the deploy key in the RELEASE_DEPLOY_KEY secret
+#   of the "release" environment, which only main can use, so a workflow on
+#   another branch can't read the key. Deploy keys are the only bypass actor
+#   in .github/rulesets/main.json (GitHub refuses the GitHub Actions app as one
+#   on this repository). Without the secret, a run
 #   that would release fails before it writes anything; a run with nothing to
 #   release still passes. See docs/runbooks/029.md.
 # - The release commit is the tagged commit, so it is never "since the latest
@@ -63,6 +65,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Holds RELEASE_DEPLOY_KEY. Its deployment branch policy allows main only.
+    environment: release
     permissions:
       contents: write       # create the release (the push uses the deploy key)
       pull-requests: read   # read the merged PRs' labels
@@ -71,7 +75,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
       BUMP_INPUT: ${{ inputs.bump || 'auto' }}
-      HAS_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY != '' }}
     steps:
       # The pushed commit itself, not whatever main is by now: the release
       # commit goes on top of it, so the push fails if main has moved.
@@ -87,6 +90,8 @@ jobs:
           persist-credentials: true
 
       - name: Work out the version and publish
+        env:
+          HAS_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY != '' }}
         run: |
           set -euo pipefail
           shopt -s inherit_errexit  # so a failed gh call inside $(...) fails the run
@@ -204,7 +209,7 @@ jobs:
           # workflow's token. Stop here, before anything is committed, tagged
           # or published, so a re-run once the secret is set releases cleanly.
           if [ "$HAS_DEPLOY_KEY" != true ]; then
-            echo "::error::$next is due, but the RELEASE_DEPLOY_KEY secret isn't set, so the release commit can't be pushed to main. Nothing was released. Set it up as docs/runbooks/029.md describes, then re-run this job."
+            echo "::error::$next is due, but the release environment has no RELEASE_DEPLOY_KEY secret, so the release commit can't be pushed to main. Nothing was released. Set it up as docs/runbooks/029.md describes, then re-run this job."
             exit 1
           fi
 

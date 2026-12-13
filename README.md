@@ -315,7 +315,7 @@ Then, access the site at http://localhost:3000. To open it from another machine,
 
 Every push to `main` publishes a GitHub Release tagged `vX.Y.Z`, with GitHub's generated notes since the previous tag, unless every PR behind it is `release:none`. `.github/workflows/release.yml` does this.
 
-The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. It pushes them with a deploy key whose private half is the `RELEASE_DEPLOY_KEY` Actions secret; without it, a run that would release fails before writing anything. See `docs/runbooks/029.md` for setting it up. Until the first release, the code says `0.0.0`.
+The version also lives in the code: `frontend/package.json` (and its lockfile) and `backend/Directory.Build.props`, which `backend.tests` imports. Don't edit it by hand. When the workflow releases, it writes the new version into those files, commits that to `main` as **Release vX.Y.Z** (author `github-actions[bot]`), and tags that commit. It pushes them with a deploy key whose private half is the `RELEASE_DEPLOY_KEY` secret of the `release` environment, which only `main` can use; without it, a run that would release fails before writing anything. See `docs/runbooks/029.md` for setting it up. Until the first release, the code says `0.0.0`.
 
 Every PR to `main` carries exactly one release label, which decides the bump. The **Release label** check (`.github/workflows/release-label.yml`) fails until it does.
 
@@ -333,7 +333,7 @@ Every PR to `main` carries exactly one release label, which decides the bump. Th
 - To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
 - The **Release vX.Y.Z** commits never count toward the next release. Being pushed with a deploy key, each one runs CI and a second Release run, which finds it already tagged and releases nothing.
 - If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
-- Each Render service's auto-deploy (`checksPass`) deploys the merged commit once all of its checks pass, the Release run included, then the release commit once its own CI passes. Both carry the same code; the release commit stays live, so the app's version files match the tag. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md` and `docs/runbooks/029.md`.
+- Each Render service's auto-deploy (`checksPass`) deploys the merged commit once all of its checks pass, the Release run included, then the release commit once its own checks (CI and the second Release run) pass. Both carry the same code; the release commit stays live, so the app's version files match the tag. If the Release run fails, neither service deploys that commit until the next push to `main` or a manual deploy. See `docs/runbooks/013.md` and `docs/runbooks/029.md`.
 
 ### Branch protection
 
