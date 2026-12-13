@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    The app's version. The Release workflow (.github/workflows/release.yml)
+    rewrites it on every release, together with frontend/package.json, so
+    don't change it by hand. backend.tests imports this file too.
+  -->
+  <PropertyGroup>
+    <Version>0.0.0</Version>
+  </PropertyGroup>
+</Project>
