@@ -1,0 +1,71 @@
+# Dependabot version and security updates. See docs/runbooks/015.md.
+#
+# Every update PR targets main, so it needs exactly one release label
+# (release-label.yml). A dependency bump ships as a patch release, so each PR
+# gets "release:patch" plus "dependencies".
+#
+# Each ecosystem groups its updates, so a weekly run opens a few PRs rather
+# than one per package: one PR for its minor and patch version updates, and one
+# for its security updates. Major version updates still arrive one PR each,
+# because they're the ones likely to need code changes. Where an ecosystem
+# lists several directories, one group covers all of them.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/"
+      - "/frontend"
+    schedule:
+      interval: weekly
+    labels: ["release:patch", "dependencies"]
+    groups:
+      npm-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directories:
+      - "/backend"
+      - "/backend.tests"
+    schedule:
+      interval: weekly
+    labels: ["release:patch", "dependencies"]
+    groups:
+      nuget-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      nuget-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    labels: ["release:patch", "dependencies"]
+    groups:
+      github-actions-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - "/backend"
+      - "/frontend"
+    schedule:
+      interval: weekly
+    labels: ["release:patch", "dependencies"]
+    groups:
+      docker-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      docker-security:
+        applies-to: security-updates
+        patterns: ["*"]
