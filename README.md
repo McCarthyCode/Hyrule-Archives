@@ -236,7 +236,7 @@ Every PR to `main` carries exactly one release label, which decides the bump. Th
 - To cut a release by hand, run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`; `auto` reads the labels as above.
 - The **Release vX.Y.Z** commits never count toward the next release, and, being pushed with the workflow's own token, they start no workflow runs (no CI, no deploy job).
 - If `main` moves on while a release is running (for example, two PRs merged within a minute), that run pushes nothing and the run for the newer push releases both. A manual run with an explicit bump fails instead; run it again.
-- The release commit has no CI checks, so the API's Render auto-deploy (`checksPass`) never deploys it on its own; it deploys the merged commit once that commit's checks pass. The frontend service auto-deploys every commit, the release commit included. CI's deploy hooks build whatever is newest on `main` by then, usually the release commit. Both commits carry the same code, so the live app is right either way, but the API can report the previous version until its next deploy. See `docs/runbooks/013.md`.
+- The release commit has no CI checks, so neither Render service's auto-deploy (`checksPass`) deploys it on its own; each deploys the merged commit once all of that commit's checks pass, the Release run included. CI's deploy hooks build whatever is newest on `main` by then, usually the release commit. Both commits carry the same code, so the live app is right either way, but it can report the previous version until its next deploy. See `docs/runbooks/013.md`.
 
 ## Deployment
 
