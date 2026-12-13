@@ -18,7 +18,7 @@ This project combines:
 - frontend, backend, end-to-end, and accessibility-oriented test coverage
 - a GitHub Actions pipeline for build, test, E2E, and Render deployment hooks
 
-(This fork replaced the deployment hooks with Render's own auto-deploy and added e2e coverage; see [DevOps](#devops-this-fork).)
+(This fork replaced the deployment hooks with Render's own auto-deploy and extended Alberto's e2e suite; see [DevOps](#devops-this-fork).)
 
 ## Tech stack
 
